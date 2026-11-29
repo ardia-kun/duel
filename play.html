@@ -1,0 +1,70 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Main - Duel Unggah-Ungguh Basa</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{sogan:'#4A2C17',emas:'#C9A227',krem:'#F6EBD0'}}}}</script></head>
+<body class="bg-sogan text-krem min-h-screen">
+<div class="max-w-md mx-auto p-3">
+  <div id="hud" class="mb-3"></div>
+  <div id="main" class="bg-krem text-sogan rounded-xl p-4 shadow-xl">Menyambungkan…</div>
+</div>
+<script type="module">
+import * as G from './js/game-logic.js';
+const { Store, esc, bar, vals, rank, sideName, winner, tLeft, calcAnswer } = G;
+const $ = s => document.querySelector(s), P = new URLSearchParams(location.search);
+const code = P.get('room'), name = localStorage.duel_name || 'Siswa';
+let id = sessionStorage.duel_pid; if (!id) { id = 'p' + Math.random().toString(36).slice(2, 9); sessionStorage.duel_pid = id; }
+const QS = await G.loadQuestions();
+const j = await G.joinRoom(code, id, name);
+let room;
+if (j.err) $('#main').innerHTML = `<p class="text-center">${esc(j.err)}</p><a class="block text-center underline mt-3" href="index.html">Kembali</a>`;
+else Store.on('rooms/' + code, r => { room = r; render(); });
+
+$('#main').onclick = e => {
+  const t = e.target.closest('[data-t]'); if (t && room.status === 'lobby') G.setTeam(code, id, t.dataset.t);
+  const b = e.target.closest('[data-c]');
+  if (b && room.status === 'question' && tLeft(room) > 0 && !myAns())
+    G.submitAnswer(code, room.qi, id, +b.dataset.c, Store.now() - room.qStart);
+};
+const myAns = () => room.answers && room.answers[room.qi] && room.answers[room.qi][id];
+
+const fb = (r, q, pending) => `<div class="text-center p-4 rounded-xl text-white ${r.ok ? 'bg-green-700' : r.timeout ? 'bg-gray-600' : 'bg-red-700'}">
+  <div class="text-4xl font-black">${r.ok ? (r.crit ? 'LERES! WASIS!' : 'LERES!') : r.timeout ? 'WAKTU ENTEK' : 'KLINTU!'}</div>
+  <div class="mt-1">${r.ok ? `Lawan kena ${r.dmgDeal} damage${r.crit ? ' (kritikal ×1.5)' : ''}` : r.timeout ? 'Kamu tidak menjawab' : `Pihakmu kena ${r.dmgSelf} damage (recoil)`}</div></div>
+  <div class="mt-3 p-3 bg-emas/25 rounded text-sm"><b>Jawaban:</b> ${esc(q.opsi[q.jawaban])}<br><b>Pembahasan:</b> ${esc(q.pembahasan)}</div>
+  <p class="text-center mt-2 text-sm">${pending ? 'Menunggu pemain lain…' : 'Menunggu guru melanjutkan…'}</p>`;
+
+function vLobby(me) {
+  const tm = room.mode === 'team' ? `<p class="mt-3 font-bold">Kamu di: Tim ${G.TEAMS[me.team]}</p><div class="flex gap-2 mt-2">${['A', 'B'].map(t => `<button data-t="${t}" class="flex-1 py-2 rounded-lg font-bold ${me.team === t ? 'bg-sogan text-krem' : 'bg-sogan/15'}">Tim ${G.TEAMS[t]}</button>`).join('')}</div>` : '';
+  return `<h2 class="text-xl font-bold">Sugeng rawuh, ${esc(me.name)}!</h2><p>Menunggu guru memulai permainan…</p>${tm}<p class="mt-3 text-sm">Pemain di ruang: ${vals(room.players).length}</p>`;
+}
+function vQ(q, me) {
+  const a = myAns();
+  const head = `<div class="flex justify-between text-sm font-bold"><span>Soal ${room.qi + 1}/${room.order.length}</span><span id="cnt"></span></div><div class="h-2 bg-black/20 rounded my-2"><div id="tbar" class="h-full bg-emas"></div></div>`;
+  if (a) return head + fb(calcAnswer(me.streak || 0, a.c === q.jawaban, a.t), q, true);
+  return head + `<p class="text-xs font-bold text-sogan/70">${esc(q.arah)}</p><p class="italic my-1">${esc(q.konteks)}</p><p class="text-xl font-bold mb-3">“${esc(q.kalimat)}”</p>
+  <div class="space-y-2">${q.opsi.map((o, i) => `<button data-c="${i}" class="w-full text-left border-2 border-sogan/40 rounded-lg p-3 active:bg-emas/40"><b>${'ABCD'[i]}.</b> ${esc(o)}</button>`).join('')}</div>`;
+}
+const vR = (q, me) => fb((room.res && room.res[id]) || { ok: false, timeout: true }, q, false);
+function vF(me) {
+  const w = winner(room), t = (me.correct || 0) + (me.wrong || 0);
+  const pos = rank(room.players).findIndex(p => p.id === id) + 1;
+  return `<h2 class="text-3xl font-black text-center">${w === null ? 'Seri!' : w === me.team ? 'Menang!' : 'Kalah…'}</h2>
+  <p class="text-center">${w ? esc(sideName(room, w)) + ' juara' : ''}</p>
+  <div class="grid grid-cols-3 gap-2 text-center my-4"><div class="bg-emas/25 rounded p-2"><div class="text-2xl font-black">#${pos}</div>peringkat</div><div class="bg-emas/25 rounded p-2"><div class="text-2xl font-black">${me.correct || 0}/${t}</div>leres</div><div class="bg-emas/25 rounded p-2"><div class="text-2xl font-black">${me.score || 0}</div>poin</div></div>
+  <a href="index.html" class="block text-center bg-sogan text-krem rounded-lg py-2 font-bold">Kembali</a>`;
+}
+function render() {
+  if (!room || !room.players || !room.players[id]) return;
+  const me = room.players[id];
+  $('#hud').innerHTML = room.hp ? `<div class="text-sm font-bold flex justify-between"><span>${esc(sideName(room, me.team))} (kamu)</span><span>${room.hp[me.team]} HP</span></div>${bar(room.hp[me.team], room.maxHp[me.team])}
+    <div class="text-sm font-bold flex justify-between mt-2"><span>${esc(sideName(room, G.opp(me.team)))}</span><span>${room.hp[G.opp(me.team)]} HP</span></div>${bar(room.hp[G.opp(me.team)], room.maxHp[G.opp(me.team)], 'bg-rose-600')}
+    <div class="text-xs mt-1 text-emas">Streak: ${me.streak || 0}${(me.streak || 0) >= 2 ? ' · Jawaban leres berikutnya = WASIS ×1.5!' : ''}</div>` : '';
+  const q = room.order ? QS[room.order[room.qi]] : null;
+  $('#main').innerHTML = room.status === 'lobby' ? vLobby(me) : room.status === 'question' ? vQ(q, me) : room.status === 'reveal' ? vR(q, me) : vF(me);
+}
+setInterval(() => {
+  if (!room || room.status !== 'question') return;
+  const l = tLeft(room), b = $('#tbar'), c = $('#cnt');
+  if (b) b.style.width = (l / G.CFG.dur * 100) + '%'; if (c) c.textContent = Math.ceil(l) + ' dtk';
+}, 250);
+</script></body></html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duel Unggah-Ungguh Basa</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{sogan:'#4A2C17',emas:'#C9A227',krem:'#F6EBD0'}}}}</script></head>
+<body class="bg-sogan text-krem min-h-screen">
+<main class="max-w-md mx-auto p-6 text-center">
+  <h1 class="text-4xl font-black text-emas mt-8">Duel Unggah-Ungguh Basa</h1>
+  <p class="mt-2">Adu wasis Ngoko Lugu ↔ Krama Alus</p>
+  <div class="bg-krem text-sogan rounded-xl p-5 mt-6 text-left shadow-xl">
+    <div class="flex gap-2 mb-4">
+      <button id="tG" class="flex-1 py-2 rounded-lg font-bold">Guru / Host</button>
+      <button id="tS" class="flex-1 py-2 rounded-lg font-bold">Siswa / Pemain</button>
+    </div>
+    <div id="pG"><p class="mb-4 text-sm">Buka layar ini di laptop/proyektor, pilih mode, lalu bagikan kode room 6 digit kepada siswa.</p>
+      <a href="host.html" class="block text-center bg-sogan text-krem rounded-lg py-3 font-bold">Buka Layar Host</a></div>
+    <form id="pS" class="hidden space-y-3">
+      <input id="nm" required maxlength="16" placeholder="Nama kamu" class="w-full border-2 border-sogan/40 rounded-lg p-3 bg-white">
+      <input id="kd" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Kode room (6 digit)" class="w-full border-2 border-sogan/40 rounded-lg p-3 bg-white tracking-widest text-center text-xl">
+      <button class="w-full bg-emas text-sogan rounded-lg py-3 font-black text-lg">Gabung</button>
+    </form>
+    <p id="mode" class="text-xs mt-4 text-sogan/70"></p>
+  </div>
+</main>
+<script type="module">
+import { Store } from './js/firebase-config.js';
+const $ = s => document.querySelector(s);
+const tab = s => { $('#pS').classList.toggle('hidden', !s); $('#pG').classList.toggle('hidden', s);
+  $('#tS').className = 'flex-1 py-2 rounded-lg font-bold ' + (s ? 'bg-sogan text-krem' : 'bg-sogan/10');
+  $('#tG').className = 'flex-1 py-2 rounded-lg font-bold ' + (!s ? 'bg-sogan text-krem' : 'bg-sogan/10'); };
+$('#tG').onclick = () => tab(false); $('#tS').onclick = () => tab(true);
+const k = new URLSearchParams(location.search).get('kode');
+if (k) { $('#kd').value = k; tab(true); } else tab(false);
+$('#nm').value = localStorage.duel_name || '';
+$('#mode').textContent = Store.mode === 'firebase' ? 'Sinkronisasi: Firebase (multiplayer online)' : 'Sinkronisasi: Lokal (satu browser, bisa pakai Bot). Isi js/firebase-config.js untuk multiplayer online.';
+$('#pS').onsubmit = e => { e.preventDefault(); localStorage.duel_name = $('#nm').value.trim(); location.href = 'play.html?room=' + $('#kd').value.trim(); };
+</script></body></html>
